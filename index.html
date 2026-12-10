@@ -1122,6 +1122,7 @@
       container.innerHTML = editorQuestions.map((q, idx) => {
         const moveControls = `
           <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleQuestionType(${idx})" title="Đổi dạng câu hỏi" class="px-2 py-0.5 rounded bg-[#182028] border border-[#26323f] text-[11px] font-medium text-sky-300 hover:bg-slate-800">Đổi dạng</button>
             <button type="button" onclick="moveEditorQuestion(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Chuyển lên" class="px-1.5 py-0.5 rounded bg-[#182028] text-slate-300 disabled:opacity-30 text-xs">↑</button>
             <button type="button" onclick="moveEditorQuestion(${idx}, 1)" ${idx === editorQuestions.length - 1 ? 'disabled' : ''} title="Chuyển xuống" class="px-1.5 py-0.5 rounded bg-[#182028] text-slate-300 disabled:opacity-30 text-xs">↓</button>
             <button type="button" onclick="removeEditorQuestion(${idx})" class="text-xs text-rose-400 hover:text-rose-300 ml-1">Xóa câu</button>
@@ -1191,20 +1192,23 @@
       reader.readAsArrayBuffer(file);
     }
 
-    // Chuan hoa ky hieu dau sao (*) o dau dong, truoc nhan a)/A. hoac gan cuoi dong
+    // Chuan hoa ky hieu dau sao (*) o bat ky vi tri nao tren dong
+    function stripMarkdown(s) {
+      return String(s || '').replace(/\*\*/g, '').replace(/__/g, '').trim();
+    }
+
     function normalizeStarLine(line) {
-      let s = line.trim();
+      let s = stripMarkdown(line);
       let hasStar = false;
+
       if (/^[*＊✦★]+\s*/.test(s)) {
         hasStar = true;
         s = s.replace(/^[*＊✦★]+\s*/, '');
       }
-      // Neu dau * nam ngay truoc a), a., A., A) thi van coi la co dau *
       if (/^([a-dA-D][\)\.]\s*)[*＊✦★]+\s*/.test(s)) {
         hasStar = true;
         s = s.replace(/^([a-dA-D][\)\.]\s*)[*＊✦★]+\s*/, '$1');
       }
-      // Hoac neu cuoi y co ghi (Dung) / * o cuoi
       if (/\s+[*＊✦★]+$/.test(s)) {
         hasStar = true;
         s = s.replace(/\s+[*＊✦★]+$/, '');
@@ -1212,6 +1216,38 @@
       return { text: s.trim(), hasStar };
     }
 
+    function toggleQuestionType(idx) {
+      const q = editorQuestions[idx];
+      if (!q) return;
+      if (q.type === 'azota_tf') {
+        const stmts = q.statements || [];
+        editorQuestions[idx] = {
+          id: q.id,
+          type: 'mcq',
+          text: q.text || '',
+          options: [0, 1, 2, 3].map(i => stmts[i]?.text || ''),
+          answer: Math.max(0, stmts.findIndex(s => s.isTrue))
+        };
+      } else {
+        const opts = q.options || [];
+        const labels = ['a', 'b', 'c', 'd'];
+        editorQuestions[idx] = {
+          id: q.id,
+          type: 'azota_tf',
+          text: q.text || '',
+          statements: labels.map((lbl, i) => ({
+            label: lbl,
+            text: opts[i] || '',
+            isTrue: q.type === 'mcq' ? (q.answer === i) : (i === 0 && q.answer === 0)
+          }))
+        };
+      }
+      renderEditorQuestions();
+    }
+
+    // Nhan dien:
+    // 1. Khi gap muc tach "Phần II" / "PHẦN II" -> chuyen sang che do phan Dung/Sai (inPartTwoTf = true)
+    // 2. Khi mot cau hoi co nhieu lua chon/y va co >= 2 lua chon duoc danh dau '*' -> nhan la cau Dung/Sai (azota_tf), moi lua chon co '*' la Đúng, khong '*' la Sai
     function parseQuickImportText() {
       const raw = document.getElementById('quick-import-text').value.trim();
       if (!raw) return showToast('Vui lòng dán nội dung hoặc chọn file .docx trước');
@@ -1219,67 +1255,73 @@
       const rawLines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const parsed = [];
       let currentQ = null;
+      let inPartTwoTf = false;
 
       function finalizeQuestion(q) {
         if (!q) return;
-        const hasAnyStarredStmt = (q.statements || []).some(s => s.isTrue);
-        const looksLikeTfQuestion = /đúng\s*\/\s*sai|mệnh đề|nhận định|phát biểu/i.test(q.text);
+        const items = q.items || [];
+        if (items.length < 2) return;
 
-        if ((q.statements && q.statements.length >= 2) || (hasAnyStarredStmt && q.statements.length >= 1)) {
-          // Dam bao du 4 y a, b, c, d neu la cau hoi Dung/Sai Azota
-          const stmts = [...q.statements];
-          if (looksLikeTfQuestion && stmts.length < 4) {
-            const labels = ['a', 'b', 'c', 'd'];
-            const existingLabels = new Set(stmts.map(x => x.label));
-            labels.forEach(lbl => {
-              if (!existingLabels.has(lbl) && stmts.length < 4) {
-                stmts.push({ label: lbl, text: '', isTrue: false });
-              }
-            });
-          }
+        const starredCount = items.filter(it => it.hasStar).length;
+        // Cau hoi co nhieu lua chon va chon >= 2 dau '*' la cau Dung/Sai, hoac dang o Phan II
+        const isTfQuestion = Boolean(q.forceTf) || (items.length >= 2 && starredCount >= 2);
+
+        if (isTfQuestion) {
+          const stmts = items.slice(0, 6).map((it, idx) => ({
+            label: (it.rawLabel || ['a', 'b', 'c', 'd', 'e', 'f'][idx] || String.fromCharCode(97 + idx)).toLowerCase(),
+            text: it.text,
+            isTrue: Boolean(it.hasStar)
+          }));
           parsed.push({
             id: q.id,
             type: 'azota_tf',
             text: q.text,
             statements: stmts
           });
-        } else if (q.options && q.options.length >= 2) {
-          // Neu nguoi dung dung * cho tung y a)/b)/c)/d) trong cau hoi co tu khoa Dung/Sai ma chua co * nao, van cho nhap nhu azota_tf neu co tu khoa
-          if (looksLikeTfQuestion && q.options.length === 4 && !q.hasStarredMcq) {
-            parsed.push({
-              id: q.id,
-              type: 'azota_tf',
-              text: q.text,
-              statements: q.options.map((txt, idx) => ({
-                label: ['a', 'b', 'c', 'd'][idx],
-                text: txt,
-                isTrue: false
-              }))
-            });
-          } else {
-            parsed.push({
-              id: q.id,
-              type: 'mcq',
-              text: q.text,
-              options: q.options,
-              answer: q.answer || 0
-            });
-          }
+        } else {
+          const ansIdx = Math.max(0, items.findIndex(it => it.hasStar));
+          parsed.push({
+            id: q.id,
+            type: 'mcq',
+            text: q.text,
+            options: items.map(it => it.text),
+            answer: ansIdx
+          });
         }
       }
 
       rawLines.forEach(rawLine => {
+        const cleanedNoStar = stripMarkdown(rawLine);
+
+        // Nhan dien muc tach Phan II (vi du: "Phần II.", "PHẦN II:", "Phần II - Trắc nghiệm đúng sai", "Phần 2")
+        if (/^(?:PHẦN|PHAN|PART)\s*(?:II|2)\b/i.test(cleanedNoStar)) {
+          finalizeQuestion(currentQ);
+          currentQ = null;
+          inPartTwoTf = true;
+          return;
+        }
+        // Neu gap Phan I hoac Phan III thi cap nhat trang thai phan
+        if (/^(?:PHẦN|PHAN|PART)\s*(?:I|1)\b/i.test(cleanedNoStar)) {
+          finalizeQuestion(currentQ);
+          currentQ = null;
+          inPartTwoTf = false;
+          return;
+        }
+        if (/^(?:PHẦN|PHAN|PART)\s*(?:III|3|IV|4)\b/i.test(cleanedNoStar)) {
+          finalizeQuestion(currentQ);
+          currentQ = null;
+          inPartTwoTf = false;
+          return;
+        }
+
         const { text: cleanLine, hasStar } = normalizeStarLine(rawLine);
 
-        // Nhan dien dong bat dau cau hoi: "Câu 1:", "Câu 1.", "1.", "1)"
-        const qMatch = cleanLine.match(/^(?:Câu|Question)\s*\d+\s*[\.:\)]?\s*(.+)/i) ||
+        // Bat dau cau hoi: "Câu 1:", "Câu 1.", "Câu 1 ", "Bài 1:", "1.", "1)"
+        const qMatch = cleanLine.match(/^(?:Câu|Question|Bài)\s*\d+\s*[\.:\)]?\s*(.+)/i) ||
                        cleanLine.match(/^(\d+)[\.:\)]\s*(.+)/);
 
-        // Nhan dien y Dung/Sai kieu Azota: "a)", "a.", "b)", "b.", "c)", "c.", "d)", "d."
-        const azotaStmtMatch = cleanLine.match(/^([a-dA-D])[\)\.]\s*(.+)/);
-
-        // Nhan dien phuong an trac nghiem: "A.", "A)", "B.", "B)", "C.", "D."
-        const mcqOptMatch = cleanLine.match(/^([A-D])[\.:\)]\s*(.+)/);
+        // Nhan lua chon / y: "a)", "a.", "A.", "A)", "b)", "B.", "c)", "C.", "d)", "D."
+        const itemMatch = cleanLine.match(/^([a-dA-D])[\)\.]\s*(.+)/);
 
         if (qMatch) {
           finalizeQuestion(currentQ);
@@ -1287,48 +1329,23 @@
           currentQ = {
             id: 'imp-' + Date.now() + '-' + parsed.length,
             text: qContent.trim(),
-            options: [],
-            statements: [],
-            answer: 0,
-            hasStarredMcq: false
+            items: [],
+            forceTf: inPartTwoTf
           };
-        } else if (azotaStmtMatch && currentQ && (
-          currentQ.statements.length > 0 ||
-          /^[a-d]\)/i.test(cleanLine) ||
-          hasStar ||
-          /đúng\s*\/\s*sai|mệnh đề|nhận định/i.test(currentQ.text)
-        )) {
-          currentQ.statements.push({
-            label: azotaStmtMatch[1].toLowerCase(),
-            text: azotaStmtMatch[2].trim(),
-            isTrue: hasStar
+        } else if (itemMatch && currentQ) {
+          currentQ.items.push({
+            rawLabel: itemMatch[1],
+            text: itemMatch[2].trim(),
+            hasStar
           });
-        } else if (mcqOptMatch && currentQ) {
-          if (hasStar) {
-            currentQ.answer = currentQ.options.length;
-            currentQ.hasStarredMcq = true;
-          }
-          currentQ.options.push(mcqOptMatch[2].trim());
-        } else if (currentQ && currentQ.options.length === 0 && currentQ.statements.length === 0) {
+        } else if (currentQ && currentQ.items.length === 0) {
           currentQ.text += (currentQ.text ? ' ' : '') + cleanLine;
-        } else if (currentQ && currentQ.statements.length > 0) {
-          // Cho phep ghi dap an dung/sai rieng tren dong tiep theo neu co, vd: "Đáp án: a - Đúng, b - Sai"
-          const ansLine = cleanLine.toLowerCase();
-          ['a', 'b', 'c', 'd'].forEach(lbl => {
-            const st = currentQ.statements.find(s => s.label === lbl);
-            if (!st) return;
-            if (new RegExp(`\b${lbl}\s*[:\-–]?\s*(?:đúng|true|đ)\b`, 'i').test(ansLine)) {
-              st.isTrue = true;
-            } else if (new RegExp(`\b${lbl}\s*[:\-–]?\s*(?:sai|false|s)\b`, 'i').test(ansLine)) {
-              st.isTrue = false;
-            }
-          });
         }
       });
       finalizeQuestion(currentQ);
 
       if (parsed.length === 0) {
-        showToast('Chưa nhận diện được câu hỏi. Hãy định dạng "Câu 1: ..." và "*a) ... b) ..." hoặc "*A. ... B. ..."');
+        showToast('Chưa nhận diện được câu hỏi. Hãy kiểm tra định dạng "Câu 1: ..." và các ý/lựa chọn.');
         return;
       }
 
@@ -1340,7 +1357,8 @@
       renderEditorQuestions();
       document.getElementById('quick-import-text').value = '';
       const tfCount = parsed.filter(x => x.type === 'azota_tf').length;
-      showToast(`Đã nhận ${parsed.length} câu (${tfCount} câu Đúng/Sai)!`);
+      const mcqCount = parsed.filter(x => x.type === 'mcq').length;
+      showToast(`Đã nhận ${parsed.length} câu (${tfCount} câu Đúng/Sai, ${mcqCount} câu Trắc nghiệm)!`);
     }
 
     function saveQuizFromEditor() {
