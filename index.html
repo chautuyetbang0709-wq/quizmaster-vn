@@ -136,6 +136,21 @@
                 <div id="categoryFilters" class="flex flex-wrap gap-2"></div>
             </div>
 
+            <!-- Tìm kiếm đề thi -->
+            <div class="relative">
+                <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="examSearchInput" type="search" oninput="searchExams(this.value)" placeholder="Tìm theo tên đề, môn học hoặc mô tả..." aria-label="Tìm kiếm đề thi" class="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 shadow-sm">
+            </div>
+            <div class="flex flex-wrap gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                    <input id="shuffleQuestionsToggle" type="checkbox" checked class="w-4 h-4 accent-indigo-600"> Đảo thứ tự câu hỏi
+                </label>
+                <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                    <input id="shuffleAnswersToggle" type="checkbox" checked class="w-4 h-4 accent-indigo-600"> Đảo thứ tự đáp án / ý Đúng-Sai
+                </label>
+                <p class="w-full text-xs text-slate-500">Có thể bỏ chọn nếu muốn giữ nguyên thứ tự gốc của đề.</p>
+            </div>
+
             <!-- Danh sách thẻ đề thi -->
             <div id="examGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
 
@@ -671,7 +686,8 @@
 
         const STORAGE_KEYS = {
             CUSTOM_EXAMS: 'quizmaster_vn_custom_exams_v1',
-            HISTORY: 'quizmaster_vn_history_v1'
+            HISTORY: 'quizmaster_vn_history_v1',
+            HIDDEN_DEFAULTS: 'quizmaster_vn_hidden_default_exams_v1'
         };
 
         // =========================================================================
@@ -680,6 +696,7 @@
         let state = {
             exams: [],
             selectedCategory: 'Tất cả',
+            examSearchQuery: '',
             currentExam: null,
             currentQuestionIdx: 0,
             userAnswers: [],
@@ -700,7 +717,9 @@
             } catch (e) {
                 console.warn('Lỗi đọc custom exams:', e);
             }
-            state.exams = [...customExams, ...DEFAULT_EXAMS];
+            let hiddenDefaults = [];
+            try { hiddenDefaults = JSON.parse(localStorage.getItem(STORAGE_KEYS.HIDDEN_DEFAULTS) || '[]'); } catch (e) {}
+            state.exams = [...customExams, ...DEFAULT_EXAMS.filter(exam => !hiddenDefaults.includes(String(exam.id)))];
         }
 
         function saveCustomExamToStorage(exam) {
@@ -790,11 +809,76 @@
             renderExamGrid();
         }
 
+        function normalizeSearchText(value) {
+            return String(value || '').toLocaleLowerCase('vi')
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd').trim();
+        }
+
+        function searchExams(value) {
+            state.examSearchQuery = value || '';
+            renderExamGrid();
+        }
+
+        function isCustomExam(examId) {
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOM_EXAMS) || '[]');
+                return saved.some(exam => String(exam.id) === String(examId));
+            } catch (e) { return false; }
+        }
+
+        function deleteExam(examId) {
+            const exam = state.exams.find(item => String(item.id) === String(examId));
+            if (!exam) return;
+            if (!confirm(`Bạn có chắc muốn xóa bài \"${exam.title}\" khỏi danh sách không? Thao tác này không thể hoàn tác.`)) return;
+            try {
+                if (isCustomExam(examId)) {
+                    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOM_EXAMS) || '[]');
+                    localStorage.setItem(STORAGE_KEYS.CUSTOM_EXAMS, JSON.stringify(saved.filter(item => String(item.id) !== String(examId))));
+                } else {
+                    const hidden = JSON.parse(localStorage.getItem(STORAGE_KEYS.HIDDEN_DEFAULTS) || '[]');
+                    if (!hidden.includes(String(examId))) hidden.push(String(examId));
+                    localStorage.setItem(STORAGE_KEYS.HIDDEN_DEFAULTS, JSON.stringify(hidden));
+                }
+                state.exams = state.exams.filter(item => String(item.id) !== String(examId));
+                renderCategories();
+                renderExamGrid();
+                showToast('Đã xóa bài khỏi danh sách.');
+            } catch (e) {
+                console.error('Không thể xóa bài:', e);
+                showToast('Không thể xóa bài. Vui lòng thử lại.');
+            }
+        }
+
+        function deleteCustomExam(examId) { deleteExam(examId); }
+
+        function shuffleArray(items) {
+            const result = [...items];
+            for (let i = result.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [result[i], result[j]] = [result[j], result[i]];
+            }
+            return result;
+        }
+
         function renderExamGrid() {
             const grid = document.getElementById('examGrid');
-            const filtered = state.selectedCategory === 'Tất cả'
-                ? state.exams
-                : state.exams.filter(e => e.subject === state.selectedCategory);
+            const query = normalizeSearchText(state.examSearchQuery);
+            const filtered = state.exams.filter(exam => {
+                const matchesCategory = state.selectedCategory === 'Tất cả' || exam.subject === state.selectedCategory;
+                const searchable = normalizeSearchText([exam.title, exam.subject, exam.description].join(' '));
+                return matchesCategory && (!query || searchable.includes(query));
+            });
+
+            if (!filtered.length) {
+                grid.innerHTML = `<div class="col-span-full text-center bg-white border border-dashed border-slate-300 rounded-2xl p-8">
+                    <i data-lucide="search-x" class="w-9 h-9 text-slate-300 mx-auto mb-3"></i>
+                    <p class="font-semibold text-slate-700">Không tìm thấy đề thi phù hợp</p>
+                    <p class="text-sm text-slate-500 mt-1">Thử từ khóa khác hoặc chọn bộ lọc môn học khác.</p>
+                </div>`;
+                lucide.createIcons();
+                return;
+            }
 
             grid.innerHTML = filtered.map(exam => {
                 const mcqCount = exam.questions.filter(q => q.type === 'mcq').length;
@@ -837,6 +921,9 @@
                             <button onclick="exportExamToWord('${exam.id}')" title="Xuất đề ra file Word" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 transition-all cursor-pointer">
                                 <i data-lucide="file-down" class="w-4 h-4"></i>
                             </button>
+                            <button onclick="deleteExam('${escapeJsAttr(exam.id)}')" title="Xóa bài này khỏi danh sách" aria-label="Xóa bài ${escapeHtml(exam.title)}" class="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition-all cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
                         </div>
                     </div>
                 `;
@@ -848,9 +935,34 @@
         // 5. PHÒNG THI TƯƠNG TÁC (1 CÂU / LẦN + CHỌN & XÁC NHẬN RIÊNG BIỆT)
         // =========================================================================
         function startExam(examId) {
-            const exam = state.exams.find(e => e.id === examId);
-            if (!exam) return;
+            const sourceExam = state.exams.find(e => String(e.id) === String(examId));
+            if (!sourceExam) return;
 
+            // Tạo bản sao cho lượt thi, không làm thay đổi đề gốc đã lưu.
+            const shuffleQuestions = document.getElementById('shuffleQuestionsToggle')?.checked ?? true;
+            const shuffleAnswers = document.getElementById('shuffleAnswersToggle')?.checked ?? true;
+            let questions = sourceExam.questions.map(q => ({
+                ...q,
+                options: q.options ? [...q.options] : undefined,
+                statements: q.statements ? q.statements.map(st => ({ ...st })) : undefined
+            }));
+            if (shuffleQuestions) questions = shuffleArray(questions);
+            if (shuffleAnswers) {
+                questions = questions.map(q => {
+                    if (q.type === 'mcq' && Array.isArray(q.options)) {
+                        const correctText = q.options[q.correctIndex];
+                        q.options = shuffleArray(q.options);
+                        q.correctIndex = q.options.indexOf(correctText);
+                    } else if (q.type === 'tf' && Array.isArray(q.statements)) {
+                        q.statements = shuffleArray(q.statements).map((st, index) => ({
+                            ...st,
+                            text: `${'abcd'[index]}) ${String(st.text || '').replace(/^[a-d]\)\s*/i, '')}`
+                        }));
+                    }
+                    return q;
+                });
+            }
+            const exam = { ...sourceExam, questions };
             state.currentExam = exam;
             state.currentQuestionIdx = 0;
             state.paletteFilter = 'all';
