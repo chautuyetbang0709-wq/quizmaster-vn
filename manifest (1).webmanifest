@@ -1,7 +1,7 @@
 {
   "name": "QuizMaster VN",
   "short_name": "QuizMaster",
-  "description": "Ứng dụng luyện thi trắc nghiệm thông minh hỗ trợ đảo câu hỏi, đảo đáp án và nhập đề Word.",
+  "description": "Ứng dụng luyện thi trắc nghiệm thông minh hỗ trợ đảo câu hỏi, đảo đáp án, chỉnh thời gian và câu hỏi Đúng/Sai chuẩn Azota.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0f1419",
