@@ -212,10 +212,14 @@
           <span id="exam-shuffle-badges" class="text-sky-400 truncate"></span>
         </div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button onclick="openEditorModal(activeExam?.quizId)" title="Chỉnh sửa đề thi này" class="px-2.5 py-1.5 rounded-xl bg-[#0f1419] border border-[#26323f] hover:border-sky-400 text-slate-200 hover:text-white text-xs font-semibold flex items-center gap-1 transition">
+          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+          <span class="hidden sm:inline">Sửa đề</span>
+        </button>
         <button onclick="openQuickTimeModal()" title="Chỉnh nhanh thời gian" class="px-2.5 py-1.5 rounded-xl bg-[#0f1419] border border-[#26323f] hover:border-sky-400 text-sky-400 font-mono text-xs sm:text-sm font-bold flex items-center gap-1 transition">
           <span id="exam-timer">45:00</span>
-          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         </button>
         <button onclick="confirmSubmitExam()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0f1419] font-bold text-xs transition">
           Nộp bài
@@ -235,9 +239,12 @@
       <h2 id="result-quiz-title" class="text-base font-bold text-white">Kết quả bài làm</h2>
       <div class="text-4xl font-extrabold text-[#56ccf2]" id="result-score">8.5 / 10</div>
       <p id="result-summary-text" class="text-xs text-slate-400">Đúng 17/20 câu • Thời gian làm bài: 04:12</p>
-      <div class="pt-2 flex items-center justify-center gap-3">
+      <div class="pt-2 flex flex-wrap items-center justify-center gap-2.5">
         <button onclick="retakeCurrentQuiz()" class="px-4 py-2.5 rounded-xl bg-[#56ccf2] text-[#0f1419] font-bold text-xs hover:bg-sky-300 transition">
           Làm lại (Đảo đề mới)
+        </button>
+        <button onclick="openEditorModal(activeExam?.quizId)" class="px-4 py-2.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 font-semibold text-xs hover:bg-sky-500/25 transition">
+          Chỉnh sửa đề này
         </button>
         <button onclick="navigateHome()" class="px-4 py-2.5 rounded-xl bg-[#26323f] text-white font-semibold text-xs hover:bg-slate-700 transition">
           Về trang chủ
@@ -252,11 +259,16 @@
   <!-- MODAL: CREATE / EDIT QUIZ -->
   <div id="modal-editor" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-[#182028] border border-[#26323f] w-full max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden">
-      <div class="px-5 py-4 border-b border-[#26323f] flex items-center justify-between">
+      <div class="px-5 py-4 border-b border-[#26323f] flex items-center justify-between gap-2">
         <h3 id="editor-modal-title" class="font-bold text-base text-white">Tạo bài thi mới</h3>
-        <button onclick="closeEditorModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#26323f]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+        <div class="flex items-center gap-2">
+          <button id="btn-duplicate-quiz" type="button" onclick="duplicateCurrentEditingQuiz()" class="hidden px-2.5 py-1 rounded-lg bg-[#26323f] hover:bg-slate-700 text-xs font-medium text-sky-300 transition">
+            Nhân bản đề
+          </button>
+          <button onclick="closeEditorModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#26323f]">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
       </div>
 
       <div class="p-5 overflow-y-auto space-y-4 flex-1">
@@ -281,7 +293,7 @@
               <input type="file" accept=".docx" onchange="handleDocxUpload(event)" class="hidden" />
             </label>
           </div>
-          <textarea id="quick-import-text" rows="5" placeholder="Mẫu trắc nghiệm 1 đáp án:&#10;Câu 1: Thủ đô Việt Nam là gì?&#10;*A. Hà Nội&#10;B. Huế&#10;&#10;Mẫu Đúng/Sai 4 ý kiểu Azota (dấu * ở ý Đúng):&#10;Câu 2: Về quang hợp ở thực vật:&#10;*a) Diễn ra ở lục lạp.&#10;b) Giải phóng khí CO2.&#10;*c) Cần ánh sáng và nước.&#10;d) Chỉ xảy ra vào ban đêm."
+          <textarea id="quick-import-text" rows="4" placeholder="Câu Đúng/Sai (đánh dấu * trước ý Đúng):&#10;Câu 1: Về quang hợp ở thực vật:&#10;*a) Diễn ra ở lục lạp.&#10;b) Giải phóng khí CO2.&#10;*c) Cần ánh sáng và nước.&#10;d) Chỉ xảy ra vào ban đêm.&#10;&#10;Câu Trắc nghiệm (đánh dấu * trước đáp án đúng):&#10;Câu 2: Thủ đô Việt Nam là gì?&#10;*A. Hà Nội&#10;B. Huế"
             class="w-full bg-[#182028] border border-[#26323f] focus:border-sky-400 focus:outline-none rounded-lg p-2.5 text-xs text-slate-200 placeholder-slate-500"></textarea>
           <div class="flex justify-end">
             <button type="button" onclick="parseQuickImportText()" class="px-3 py-1.5 rounded-lg bg-[#26323f] hover:bg-slate-700 text-xs font-semibold text-white transition">
@@ -306,7 +318,7 @@
 
       <div class="px-5 py-3.5 border-t border-[#26323f] flex items-center justify-end gap-2.5 bg-[#182028]">
         <button onclick="closeEditorModal()" class="px-4 py-2 rounded-xl bg-[#26323f] text-slate-200 text-xs font-semibold hover:bg-slate-700">Hủy</button>
-        <button onclick="saveQuizFromEditor()" class="px-5 py-2 rounded-xl bg-[#56ccf2] text-[#0f1419] text-xs font-bold hover:bg-sky-300">Lưu bài thi</button>
+        <button onclick="saveQuizFromEditor()" class="px-5 py-2 rounded-xl bg-[#56ccf2] text-[#0f1419] text-xs font-bold hover:bg-sky-300">Lưu thay đổi</button>
       </div>
     </div>
   </div>
@@ -592,9 +604,9 @@
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                   Làm bài
                 </button>
-                <button onclick="openEditorModal('${q.id}')" class="flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white py-1">
+                <button onclick="openEditorModal('${q.id}')" class="flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 py-1">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                  Sửa
+                  Chỉnh sửa đề
                 </button>
               </div>
               <button onclick="promptDeleteQuiz('${q.id}')" class="flex items-center gap-1.5 text-xs font-medium text-rose-400 hover:text-rose-300 py-1">
@@ -894,7 +906,6 @@
       }
     }
 
-    // Thang điểm câu Đúng/Sai chuẩn 2025/Azota: 1 ý đúng = 10%, 2 ý = 25%, 3 ý = 50%, 4 ý = 100%
     function calcAzotaTfRatio(stmts) {
       const rightCount = stmts.filter(s => s.userAns !== null && s.userAns === s.isTrue).length;
       const table = { 0: 0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0 };
@@ -938,12 +949,12 @@
       const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
       document.getElementById('result-review-container').innerHTML = activeExam.questions.map((q, idx) => {
         if (q.type === 'azota_tf') {
-          const rightÝ = q.shuffledStatements.filter(s => s.userAns !== null && s.userAns === s.isTrue).length;
-          const isFull = rightÝ === q.shuffledStatements.length;
+          const rightY = q.shuffledStatements.filter(s => s.userAns !== null && s.userAns === s.isTrue).length;
+          const isFull = rightY === q.shuffledStatements.length;
           return `
             <div class="bg-[#182028] border ${isFull ? 'border-emerald-500/40' : 'border-sky-500/30'} rounded-2xl p-4 space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-sky-300">Câu ${idx + 1} (Đúng/Sai): Đúng ${rightÝ}/${q.shuffledStatements.length} ý</span>
+                <span class="text-xs font-bold text-sky-300">Câu ${idx + 1} (Đúng/Sai): Đúng ${rightY}/${q.shuffledStatements.length} ý</span>
               </div>
               <p class="text-sm font-medium text-white">${escapeHtml(q.text)}</p>
               <div class="space-y-1.5 pt-1">
@@ -1001,13 +1012,16 @@
 
     function openEditorModal(quizId = null) {
       document.getElementById('quick-import-text').value = '';
+      const dupBtn = document.getElementById('btn-duplicate-quiz');
       if (quizId) {
         const q = quizzes.find(item => item.id === quizId);
-        document.getElementById('editor-modal-title').textContent = 'Chỉnh sửa bài thi';
+        if (!q) return;
+        document.getElementById('editor-modal-title').textContent = 'Chỉnh sửa đề thi';
         document.getElementById('edit-quiz-id').value = q.id;
         document.getElementById('edit-quiz-title').value = q.title;
         document.getElementById('edit-quiz-duration').value = q.duration ?? 45;
         editorQuestions = JSON.parse(JSON.stringify(q.questions));
+        dupBtn.classList.remove('hidden');
       } else {
         document.getElementById('editor-modal-title').textContent = 'Tạo bài thi mới';
         document.getElementById('edit-quiz-id').value = '';
@@ -1026,9 +1040,35 @@
             ]
           }
         ];
+        dupBtn.classList.add('hidden');
       }
       renderEditorQuestions();
       document.getElementById('modal-editor').classList.remove('hidden');
+    }
+
+    function duplicateCurrentEditingQuiz() {
+      const title = (document.getElementById('edit-quiz-title').value.trim() || 'Đề thi') + ' (Bản sao)';
+      const duration = Math.max(0, parseInt(document.getElementById('edit-quiz-duration').value, 10) || 0);
+      const validQuestions = editorQuestions.filter(q => {
+        if (!q.text.trim()) return false;
+        if (q.type === 'azota_tf') return (q.statements || []).some(s => s.text.trim());
+        return (q.options || []).some(o => o.trim());
+      });
+      if (validQuestions.length === 0) return showToast('Cần ít nhất 1 câu hỏi hợp lệ để nhân bản!');
+
+      quizzes.unshift({
+        id: 'custom-' + Date.now(),
+        title,
+        type: 'custom',
+        author: 'Tự tạo',
+        duration,
+        createdAt: Date.now(),
+        questions: JSON.parse(JSON.stringify(validQuestions))
+      });
+      persistQuizzes();
+      closeEditorModal();
+      renderQuizList();
+      showToast('Đã nhân bản thành đề tự tạo mới!');
     }
 
     function closeEditorModal() {
@@ -1065,18 +1105,34 @@
       renderEditorQuestions();
     }
 
+    function moveEditorQuestion(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= editorQuestions.length) return;
+      const temp = editorQuestions[idx];
+      editorQuestions[idx] = editorQuestions[target];
+      editorQuestions[target] = temp;
+      renderEditorQuestions();
+    }
+
     function renderEditorQuestions() {
       document.getElementById('editor-q-count').textContent = editorQuestions.length;
       const letters = ['A', 'B', 'C', 'D'];
       const container = document.getElementById('editor-questions-list');
 
       container.innerHTML = editorQuestions.map((q, idx) => {
+        const moveControls = `
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="moveEditorQuestion(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Chuyển lên" class="px-1.5 py-0.5 rounded bg-[#182028] text-slate-300 disabled:opacity-30 text-xs">↑</button>
+            <button type="button" onclick="moveEditorQuestion(${idx}, 1)" ${idx === editorQuestions.length - 1 ? 'disabled' : ''} title="Chuyển xuống" class="px-1.5 py-0.5 rounded bg-[#182028] text-slate-300 disabled:opacity-30 text-xs">↓</button>
+            <button type="button" onclick="removeEditorQuestion(${idx})" class="text-xs text-rose-400 hover:text-rose-300 ml-1">Xóa câu</button>
+          </div>`;
+
         if (q.type === 'azota_tf') {
           return `
             <div class="bg-[#0f1419] border border-emerald-500/30 rounded-xl p-3.5 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-emerald-300">Câu ${idx + 1} • Đúng/Sai 4 ý (Azota)</span>
-                <button type="button" onclick="removeEditorQuestion(${idx})" class="text-xs text-rose-400 hover:text-rose-300">Xóa câu</button>
+                ${moveControls}
               </div>
               <input type="text" value="${escapeHtml(q.text)}" oninput="editorQuestions[${idx}].text = this.value"
                 placeholder="Nhập mệnh đề chung / dẫn đề câu hỏi..." class="w-full bg-[#182028] border border-[#26323f] focus:border-sky-400 focus:outline-none rounded-lg px-3 py-2 text-xs text-white" />
@@ -1102,7 +1158,7 @@
           <div class="bg-[#0f1419] border border-[#26323f] rounded-xl p-3.5 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-sky-400">Câu ${idx + 1} (${q.type === 'tf' ? 'Đúng/Sai đơn' : 'Trắc nghiệm'})</span>
-              <button type="button" onclick="removeEditorQuestion(${idx})" class="text-xs text-rose-400 hover:text-rose-300">Xóa câu</button>
+              ${moveControls}
             </div>
             <input type="text" value="${escapeHtml(q.text)}" oninput="editorQuestions[${idx}].text = this.value"
               placeholder="Nhập nội dung câu hỏi..." class="w-full bg-[#182028] border border-[#26323f] focus:border-sky-400 focus:outline-none rounded-lg px-3 py-2 text-xs text-white" />
@@ -1135,68 +1191,144 @@
       reader.readAsArrayBuffer(file);
     }
 
-    // Nhận diện cả trắc nghiệm A/B/C/D lẫn câu Đúng/Sai nhiều ý a/b/c/d kiểu Azota
+    // Chuan hoa ky hieu dau sao (*) o dau dong, truoc nhan a)/A. hoac gan cuoi dong
+    function normalizeStarLine(line) {
+      let s = line.trim();
+      let hasStar = false;
+      if (/^[*＊✦★]+\s*/.test(s)) {
+        hasStar = true;
+        s = s.replace(/^[*＊✦★]+\s*/, '');
+      }
+      // Neu dau * nam ngay truoc a), a., A., A) thi van coi la co dau *
+      if (/^([a-dA-D][\)\.]\s*)[*＊✦★]+\s*/.test(s)) {
+        hasStar = true;
+        s = s.replace(/^([a-dA-D][\)\.]\s*)[*＊✦★]+\s*/, '$1');
+      }
+      // Hoac neu cuoi y co ghi (Dung) / * o cuoi
+      if (/\s+[*＊✦★]+$/.test(s)) {
+        hasStar = true;
+        s = s.replace(/\s+[*＊✦★]+$/, '');
+      }
+      return { text: s.trim(), hasStar };
+    }
+
     function parseQuickImportText() {
       const raw = document.getElementById('quick-import-text').value.trim();
       if (!raw) return showToast('Vui lòng dán nội dung hoặc chọn file .docx trước');
 
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const rawLines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const parsed = [];
       let currentQ = null;
 
       function finalizeQuestion(q) {
         if (!q) return;
-        if (q.statements && q.statements.length >= 2) {
+        const hasAnyStarredStmt = (q.statements || []).some(s => s.isTrue);
+        const looksLikeTfQuestion = /đúng\s*\/\s*sai|mệnh đề|nhận định|phát biểu/i.test(q.text);
+
+        if ((q.statements && q.statements.length >= 2) || (hasAnyStarredStmt && q.statements.length >= 1)) {
+          // Dam bao du 4 y a, b, c, d neu la cau hoi Dung/Sai Azota
+          const stmts = [...q.statements];
+          if (looksLikeTfQuestion && stmts.length < 4) {
+            const labels = ['a', 'b', 'c', 'd'];
+            const existingLabels = new Set(stmts.map(x => x.label));
+            labels.forEach(lbl => {
+              if (!existingLabels.has(lbl) && stmts.length < 4) {
+                stmts.push({ label: lbl, text: '', isTrue: false });
+              }
+            });
+          }
           parsed.push({
             id: q.id,
             type: 'azota_tf',
             text: q.text,
-            statements: q.statements
+            statements: stmts
           });
         } else if (q.options && q.options.length >= 2) {
-          parsed.push({
-            id: q.id,
-            type: 'mcq',
-            text: q.text,
-            options: q.options,
-            answer: q.answer || 0
-          });
+          // Neu nguoi dung dung * cho tung y a)/b)/c)/d) trong cau hoi co tu khoa Dung/Sai ma chua co * nao, van cho nhap nhu azota_tf neu co tu khoa
+          if (looksLikeTfQuestion && q.options.length === 4 && !q.hasStarredMcq) {
+            parsed.push({
+              id: q.id,
+              type: 'azota_tf',
+              text: q.text,
+              statements: q.options.map((txt, idx) => ({
+                label: ['a', 'b', 'c', 'd'][idx],
+                text: txt,
+                isTrue: false
+              }))
+            });
+          } else {
+            parsed.push({
+              id: q.id,
+              type: 'mcq',
+              text: q.text,
+              options: q.options,
+              answer: q.answer || 0
+            });
+          }
         }
       }
 
-      lines.forEach(line => {
-        const qMatch = line.match(/^(?:Câu\s*\d+|\d+)[\.:\)]\s*(.+)/i);
-        const azotaStmtMatch = line.match(/^(\*?)\s*([a-dA-D])[\)\.]\s*(.+)/);
-        const mcqOptMatch = line.match(/^(\*?)\s*([A-D])[\.:\)]\s*(.+)/);
+      rawLines.forEach(rawLine => {
+        const { text: cleanLine, hasStar } = normalizeStarLine(rawLine);
+
+        // Nhan dien dong bat dau cau hoi: "Câu 1:", "Câu 1.", "1.", "1)"
+        const qMatch = cleanLine.match(/^(?:Câu|Question)\s*\d+\s*[\.:\)]?\s*(.+)/i) ||
+                       cleanLine.match(/^(\d+)[\.:\)]\s*(.+)/);
+
+        // Nhan dien y Dung/Sai kieu Azota: "a)", "a.", "b)", "b.", "c)", "c.", "d)", "d."
+        const azotaStmtMatch = cleanLine.match(/^([a-dA-D])[\)\.]\s*(.+)/);
+
+        // Nhan dien phuong an trac nghiem: "A.", "A)", "B.", "B)", "C.", "D."
+        const mcqOptMatch = cleanLine.match(/^([A-D])[\.:\)]\s*(.+)/);
 
         if (qMatch) {
           finalizeQuestion(currentQ);
+          const qContent = qMatch[2] !== undefined ? qMatch[2] : qMatch[1];
           currentQ = {
             id: 'imp-' + Date.now() + '-' + parsed.length,
-            text: qMatch[1].trim(),
+            text: qContent.trim(),
             options: [],
             statements: [],
-            answer: 0
+            answer: 0,
+            hasStarredMcq: false
           };
-        } else if (azotaStmtMatch && currentQ && (!azotaStmtMatch[2].match(/[A-D]/) || currentQ.statements.length > 0 || line.match(/^[\*]?[a-d]\)/))) {
-          const isTrue = azotaStmtMatch[1] === '*';
+        } else if (azotaStmtMatch && currentQ && (
+          currentQ.statements.length > 0 ||
+          /^[a-d]\)/i.test(cleanLine) ||
+          hasStar ||
+          /đúng\s*\/\s*sai|mệnh đề|nhận định/i.test(currentQ.text)
+        )) {
           currentQ.statements.push({
-            label: azotaStmtMatch[2].toLowerCase(),
-            text: azotaStmtMatch[3].trim(),
-            isTrue
+            label: azotaStmtMatch[1].toLowerCase(),
+            text: azotaStmtMatch[2].trim(),
+            isTrue: hasStar
           });
         } else if (mcqOptMatch && currentQ) {
-          const isCorrect = mcqOptMatch[1] === '*';
-          if (isCorrect) currentQ.answer = currentQ.options.length;
-          currentQ.options.push(mcqOptMatch[3].trim());
+          if (hasStar) {
+            currentQ.answer = currentQ.options.length;
+            currentQ.hasStarredMcq = true;
+          }
+          currentQ.options.push(mcqOptMatch[2].trim());
         } else if (currentQ && currentQ.options.length === 0 && currentQ.statements.length === 0) {
-          currentQ.text += ' ' + line;
+          currentQ.text += (currentQ.text ? ' ' : '') + cleanLine;
+        } else if (currentQ && currentQ.statements.length > 0) {
+          // Cho phep ghi dap an dung/sai rieng tren dong tiep theo neu co, vd: "Đáp án: a - Đúng, b - Sai"
+          const ansLine = cleanLine.toLowerCase();
+          ['a', 'b', 'c', 'd'].forEach(lbl => {
+            const st = currentQ.statements.find(s => s.label === lbl);
+            if (!st) return;
+            if (new RegExp(`\b${lbl}\s*[:\-–]?\s*(?:đúng|true|đ)\b`, 'i').test(ansLine)) {
+              st.isTrue = true;
+            } else if (new RegExp(`\b${lbl}\s*[:\-–]?\s*(?:sai|false|s)\b`, 'i').test(ansLine)) {
+              st.isTrue = false;
+            }
+          });
         }
       });
       finalizeQuestion(currentQ);
 
       if (parsed.length === 0) {
-        showToast('Chưa nhận diện được câu hỏi. Hãy định dạng "Câu 1: ..." và "a) ... b) ..." hoặc "A. ... B. ..."');
+        showToast('Chưa nhận diện được câu hỏi. Hãy định dạng "Câu 1: ..." và "*a) ... b) ..." hoặc "*A. ... B. ..."');
         return;
       }
 
@@ -1207,7 +1339,8 @@
       }
       renderEditorQuestions();
       document.getElementById('quick-import-text').value = '';
-      showToast(`Đã nhận diện & thêm ${parsed.length} câu hỏi!`);
+      const tfCount = parsed.filter(x => x.type === 'azota_tf').length;
+      showToast(`Đã nhận ${parsed.length} câu (${tfCount} câu Đúng/Sai)!`);
     }
 
     function saveQuizFromEditor() {
@@ -1229,8 +1362,13 @@
         const idx = quizzes.findIndex(q => q.id === editId);
         if (idx !== -1) {
           quizzes[idx] = { ...quizzes[idx], title, duration, questions: validQuestions };
+          if (activeExam && activeExam.quizId === editId) {
+            activeExam.title = title;
+            activeExam.duration = duration;
+            document.getElementById('exam-title-display').textContent = title;
+          }
         }
-        showToast('Đã cập nhật bài thi!');
+        showToast('Đã lưu chỉnh sửa đề thi!');
       } else {
         quizzes.unshift({
           id: 'custom-' + Date.now(),

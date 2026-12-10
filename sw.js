@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quizmaster-vn-v3';
+const CACHE_NAME = 'quizmaster-vn-v5';
 const ASSETS = [
   './',
   './index.html',

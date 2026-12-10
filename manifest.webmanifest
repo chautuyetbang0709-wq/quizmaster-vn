@@ -1,27 +1,21 @@
 {
-  "id": "./",
-  "name": "QuizMaster VN - Luyện Thi Trắc Nghiệm",
-  "short_name": "QuizMaster VN",
-  "description": "Ứng dụng luyện thi trắc nghiệm, nhập và xuất đề Word.",
-  "lang": "vi-VN",
+  "name": "QuizMaster VN",
+  "short_name": "QuizMaster",
+  "description": "Ứng dụng luyện thi trắc nghiệm thông minh hỗ trợ chỉnh sửa đề, đảo câu hỏi, đảo đáp án, chỉnh thời gian và câu hỏi Đúng/Sai chuẩn Azota.",
   "start_url": "./index.html",
-  "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "background_color": "#0f1419",
+  "theme_color": "#0f1419",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/png"
     },
     {
-      "src": "./icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/png"
     }
   ]
 }
