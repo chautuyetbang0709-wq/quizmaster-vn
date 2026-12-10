@@ -136,12 +136,6 @@
                 <div id="categoryFilters" class="flex flex-wrap gap-2"></div>
             </div>
 
-            <!-- Tìm kiếm đề thi -->
-            <div class="relative">
-                <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input id="examSearchInput" type="search" oninput="searchExams(this.value)" placeholder="Tìm theo tên đề, môn học hoặc mô tả..." aria-label="Tìm kiếm đề thi" class="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 shadow-sm">
-            </div>
-
             <!-- Danh sách thẻ đề thi -->
             <div id="examGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
 
@@ -686,7 +680,6 @@
         let state = {
             exams: [],
             selectedCategory: 'Tất cả',
-            examSearchQuery: '',
             currentExam: null,
             currentQuestionIdx: 0,
             userAnswers: [],
@@ -797,66 +790,11 @@
             renderExamGrid();
         }
 
-        function normalizeSearchText(value) {
-            return String(value || '').toLocaleLowerCase('vi')
-                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-                .replace(/đ/g, 'd').trim();
-        }
-
-        function searchExams(value) {
-            state.examSearchQuery = value || '';
-            renderExamGrid();
-        }
-
-        function isCustomExam(examId) {
-            try {
-                const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOM_EXAMS) || '[]');
-                return saved.some(exam => String(exam.id) === String(examId));
-            } catch (e) {
-                return false;
-            }
-        }
-
-        function deleteCustomExam(examId) {
-            const exam = state.exams.find(item => String(item.id) === String(examId));
-            if (!exam || !isCustomExam(examId)) {
-                showToast('Chỉ có thể xóa đề do bạn tự thêm.');
-                return;
-            }
-            if (!confirm(`Bạn có chắc muốn xóa đề \"${exam.title}\" không? Thao tác này không thể hoàn tác.`)) return;
-
-            try {
-                const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOM_EXAMS) || '[]');
-                const updated = saved.filter(item => String(item.id) !== String(examId));
-                localStorage.setItem(STORAGE_KEYS.CUSTOM_EXAMS, JSON.stringify(updated));
-                state.exams = state.exams.filter(item => String(item.id) !== String(examId));
-                renderCategories();
-                renderExamGrid();
-                showToast('Đã xóa đề thi.');
-            } catch (e) {
-                console.error('Không thể xóa đề thi:', e);
-                showToast('Không thể xóa đề. Vui lòng thử lại.');
-            }
-        }
-
         function renderExamGrid() {
             const grid = document.getElementById('examGrid');
-            const query = normalizeSearchText(state.examSearchQuery);
-            const filtered = state.exams.filter(exam => {
-                const matchesCategory = state.selectedCategory === 'Tất cả' || exam.subject === state.selectedCategory;
-                const searchable = normalizeSearchText([exam.title, exam.subject, exam.description].join(' '));
-                return matchesCategory && (!query || searchable.includes(query));
-            });
-
-            if (!filtered.length) {
-                grid.innerHTML = `<div class="col-span-full text-center bg-white border border-dashed border-slate-300 rounded-2xl p-8">
-                    <i data-lucide="search-x" class="w-9 h-9 text-slate-300 mx-auto mb-3"></i>
-                    <p class="font-semibold text-slate-700">Không tìm thấy đề thi phù hợp</p>
-                    <p class="text-sm text-slate-500 mt-1">Thử từ khóa khác hoặc chọn bộ lọc môn học khác.</p>
-                </div>`;
-                lucide.createIcons();
-                return;
-            }
+            const filtered = state.selectedCategory === 'Tất cả'
+                ? state.exams
+                : state.exams.filter(e => e.subject === state.selectedCategory);
 
             grid.innerHTML = filtered.map(exam => {
                 const mcqCount = exam.questions.filter(q => q.type === 'mcq').length;
@@ -899,9 +837,6 @@
                             <button onclick="exportExamToWord('${exam.id}')" title="Xuất đề ra file Word" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 transition-all cursor-pointer">
                                 <i data-lucide="file-down" class="w-4 h-4"></i>
                             </button>
-                            ${isCustomExam(exam.id) ? `<button onclick="deleteCustomExam('${escapeJsAttr(exam.id)}')" title="Xóa đề thi này" aria-label="Xóa đề thi ${escapeHtml(exam.title)}" class="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition-all cursor-pointer">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>` : ''}
                         </div>
                     </div>
                 `;
